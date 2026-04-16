@@ -1,0 +1,4 @@
+window.SUPABASE_CONFIG = {
+  supabaseUrl: "https://nxqoinhxbifiuobtqutx.supabase.co",
+  supabaseAnonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54cW9pbmh4YmlmaXVvYnRxdXR4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYyODk4NjIsImV4cCI6MjA5MTg2NTg2Mn0.sFh6g8h5a2Z_Mp9IPAmcoixg57S7oNaKOsT9upqDjBE"
+};

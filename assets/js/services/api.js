@@ -3,6 +3,7 @@ const TABLES = {
   categories: "categorias_despesa",
   expenseModels: "modelos_despesa",
   expenses: "despesas",
+  fines: "multas",
   maintenances: "manutencoes",
   usages: "usos",
   settings: "app_settings"
@@ -68,6 +69,15 @@ export function createApi(supabase) {
     return data || [];
   }
 
+  async function fetchFines() {
+    const { data, error } = await supabase
+      .from(TABLES.fines)
+      .select("*, veiculos(nome)")
+      .order("data_multa", { ascending: false });
+    if (error) throw error;
+    return data || [];
+  }
+
   async function fetchUsages() {
     const { data, error } = await supabase
       .from(TABLES.usages)
@@ -122,6 +132,15 @@ export function createApi(supabase) {
     if (error) throw error;
   }
 
+  async function saveFine(payload) {
+    const data = cleanPayload(payload);
+    const table = supabase.from(TABLES.fines);
+    const { error } = payload.id
+      ? await table.update(data).eq("id", payload.id)
+      : await table.insert(cleanPayload({ ...data, id: undefined }));
+    if (error) throw error;
+  }
+
   async function saveSettings(payload) {
     const existing = await fetchSettings();
     const data = cleanPayload(payload);
@@ -155,6 +174,7 @@ export function createApi(supabase) {
       category: TABLES.categories,
       expenseModel: TABLES.expenseModels,
       expense: TABLES.expenses,
+      fine: TABLES.fines,
       maintenance: TABLES.maintenances,
       usage: TABLES.usages
     };
@@ -168,6 +188,7 @@ export function createApi(supabase) {
     fetchCategories,
     fetchExpenseModels,
     fetchExpenses,
+    fetchFines,
     fetchMaintenances,
     fetchSettings,
     fetchUsages,
@@ -176,6 +197,7 @@ export function createApi(supabase) {
     saveCategory,
     saveExpense,
     saveExpenseModel,
+    saveFine,
     saveMaintenance,
     saveSettings,
     saveVehicle,

@@ -12,6 +12,7 @@ const state = {
   categories: [],
   expenseModels: [],
   expenses: [],
+  fines: [],
   maintenances: [],
   usages: []
 };
@@ -24,13 +25,152 @@ const supabase = window.supabase.createClient(
 const api = createApi(supabase);
 const ui = createUi(state, api);
 
+function formatIsoDate(date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function addRecurringInterval(dateValue, recurrenceType, steps) {
+  const date = new Date(`${dateValue}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return dateValue;
+  switch (recurrenceType) {
+    case "SEMANAL":
+      date.setDate(date.getDate() + (7 * steps));
+      break;
+    case "QUINZENAL":
+      date.setDate(date.getDate() + (15 * steps));
+      break;
+    case "ANUAL":
+      date.setFullYear(date.getFullYear() + steps);
+      break;
+    case "MENSAL":
+    case "SEM_RECORRENCIA":
+    default:
+      date.setMonth(date.getMonth() + steps);
+      break;
+  }
+  return formatIsoDate(date);
+}
+
+function subtractRecurringInterval(dateValue, recurrenceType, steps) {
+  return addRecurringInterval(dateValue, recurrenceType, steps * -1);
+}
+
+function isSameExpenseSeries(left, right) {
+  return (
+    left.veiculo_id === right.veiculo_id &&
+    (left.modelo_despesa_id || null) === (right.modelo_despesa_id || null) &&
+    left.descricao === right.descricao &&
+    (left.categoria_id || null) === (right.categoria_id || null) &&
+    left.tipo_despesa === right.tipo_despesa &&
+    Number(left.valor) === Number(right.valor) &&
+    left.recorrente === right.recorrente &&
+    left.tipo_recorrencia === right.tipo_recorrencia &&
+    Number(left.quantidade_parcelas || 0) === Number(right.quantidade_parcelas || 0)
+  );
+}
+
+function sanitizeExpensePayload(expense) {
+  const {
+    id,
+    created_at,
+    updated_at,
+    veiculos,
+    categorias_despesa,
+    modelos_despesa,
+    ...payload
+  } = expense;
+  return payload;
+}
+
+function buildInstallmentPayloads(payload) {
+  const installments = Number(payload.quantidade_parcelas || 0);
+  if (payload.id || !payload.recorrente || installments <= 1) {
+    return [payload];
+  }
+
+  const baseInstallment = Number(payload.parcela_atual || 1) || 1;
+  const dueDate = payload.vencimento || payload.data_despesa;
+
+  return Array.from({ length: installments }, (_, index) => ({
+    ...payload,
+    id: null,
+    pago: false,
+    data_despesa: addRecurringInterval(payload.data_despesa, payload.tipo_recorrencia, index),
+    vencimento: dueDate ? addRecurringInterval(dueDate, payload.tipo_recorrencia, index) : null,
+    parcela_atual: baseInstallment + index
+  }));
+}
+
+function buildMissingInstallmentPayloads(expense, allExpenses) {
+  const installments = Number(expense.quantidade_parcelas || 0);
+  const currentInstallment = Number(expense.parcela_atual || 1) || 1;
+  if (!expense.recorrente || installments <= 1) return [];
+
+  const baseExpense = {
+    ...sanitizeExpensePayload(expense),
+    id: null,
+    pago: false,
+    data_despesa: subtractRecurringInterval(expense.data_despesa, expense.tipo_recorrencia, currentInstallment - 1),
+    vencimento: expense.vencimento ? subtractRecurringInterval(expense.vencimento, expense.tipo_recorrencia, currentInstallment - 1) : null,
+    parcela_atual: 1
+  };
+
+  const existingInstallments = new Set(
+    allExpenses
+      .filter((item) => isSameExpenseSeries(item, expense))
+      .map((item) => Number(item.parcela_atual || 1))
+  );
+
+  return Array.from({ length: installments }, (_, index) => {
+    const installmentNumber = index + 1;
+    if (existingInstallments.has(installmentNumber)) return null;
+    return {
+      ...baseExpense,
+      data_despesa: addRecurringInterval(baseExpense.data_despesa, baseExpense.tipo_recorrencia, index),
+      vencimento: baseExpense.vencimento ? addRecurringInterval(baseExpense.vencimento, baseExpense.tipo_recorrencia, index) : null,
+      parcela_atual: installmentNumber
+    };
+  }).filter(Boolean);
+}
+
+function buildFineExpensePayload(fine, categories) {
+  const fineCategory = categories.find((item) => item.nome?.toLowerCase().includes("multa"));
+  const description = fine.observacao?.trim() || `Multa - ${fine.local}`;
+  return {
+    veiculo_id: fine.veiculo_id,
+    modelo_despesa_id: null,
+    descricao: description,
+    categoria_id: fineCategory?.id || null,
+    categoria: fineCategory?.nome || "Multa",
+    tipo_despesa: "VARIAVEL",
+    valor: Number(fine.valor),
+    data_despesa: fine.data_multa,
+    vencimento: fine.vencimento,
+    pago: false,
+    observacao: [
+      `Local: ${fine.local || "-"}`,
+      `Condutor: ${fine.condutor || "-"}`,
+      fine.observacao ? `Observação: ${fine.observacao}` : ""
+    ].filter(Boolean).join("\n"),
+    forma_pagamento: "BOLETO",
+    cartao_titular: null,
+    responsavel_pagamento: fine.condutor || "FELIPE",
+    recorrente: false,
+    tipo_recorrencia: "SEM_RECORRENCIA",
+    dia_recorrencia: null,
+    quantidade_parcelas: null,
+    parcela_atual: null
+  };
+}
+
 async function refreshAppData() {
-  const [settings, vehicles, categories, expenseModels, expenses, maintenances, usages] = await Promise.all([
+  const [settings, vehicles, categories, expenseModels, expenses, fines, maintenances, usages] = await Promise.all([
     api.fetchSettings(),
     api.fetchVehicles(),
     api.fetchCategories(),
     api.fetchExpenseModels(),
-    api.fetchExpenses(state.financialRange),
+    api.fetchExpenses(),
+    api.fetchFines(),
     api.fetchMaintenances(),
     api.fetchUsages()
   ]);
@@ -40,6 +180,7 @@ async function refreshAppData() {
   state.categories = categories;
   state.expenseModels = expenseModels;
   state.expenses = expenses;
+  state.fines = fines;
   state.maintenances = maintenances;
   state.usages = usages;
 
@@ -58,6 +199,8 @@ async function bootstrap() {
     onCategorySubmit: handleCategorySubmit,
     onExpenseModelSubmit: handleExpenseModelSubmit,
     onExpenseSubmit: handleExpenseSubmit,
+    onFineSubmit: handleFineSubmit,
+    onGenerateInstallments: handleGenerateInstallments,
     onMaintenanceSubmit: handleMaintenanceSubmit,
     onFuelSubmit: handleFuelSubmit,
     onSettingsSubmit: handleSettingsSubmit,
@@ -103,7 +246,6 @@ async function handleDashboardRefresh(range) {
 
 async function handleFinancialRefresh(range) {
   state.financialRange = range;
-  state.expenses = await api.fetchExpenses(range);
   ui.renderFinancial();
   ui.renderDashboard();
   ui.renderReports();
@@ -133,14 +275,37 @@ async function handleExpenseModelSubmit(payload) {
 }
 
 async function handleExpenseSubmit(payload) {
-  await api.saveExpense(payload);
+  const expensesToSave = buildInstallmentPayloads(payload);
+  await Promise.all(expensesToSave.map((expense) => api.saveExpense(expense)));
   ui.notify("Despesa salva.");
+  await refreshAppData();
+}
+
+async function handleGenerateInstallments(id) {
+  const expense = state.expenses.find((item) => item.id === id);
+  if (!expense) throw new Error("Despesa não encontrada.");
+  const missingInstallments = buildMissingInstallmentPayloads(expense, state.expenses);
+  if (!missingInstallments.length) {
+    ui.notify("Todas as parcelas dessa despesa já foram geradas.");
+    return;
+  }
+  await Promise.all(missingInstallments.map((item) => api.saveExpense(item)));
+  ui.notify(`${missingInstallments.length} parcela(s) gerada(s).`);
   await refreshAppData();
 }
 
 async function handleFuelSubmit(payload) {
   await api.saveExpense(payload);
   ui.notify("Abastecimento salvo.");
+  await refreshAppData();
+}
+
+async function handleFineSubmit(payload) {
+  await api.saveFine(payload);
+  if (!payload.id) {
+    await api.saveExpense(buildFineExpensePayload(payload, state.categories));
+  }
+  ui.notify("Multa registrada.");
   await refreshAppData();
 }
 
@@ -159,7 +324,7 @@ async function handleSettingsSubmit(payload) {
 
 async function handleStartUse(payload) {
   await api.startUse(payload);
-  ui.notify("Uso iniciado. Se houve diferença de quilometragem, o uso do Everton foi inferido automaticamente.");
+  ui.notify(`Uso iniciado. Se houve diferença de quilometragem, o uso de ${state.settings?.nome_segundo_condutor || "Everton"} foi inferido automaticamente.`);
   await refreshAppData();
 }
 

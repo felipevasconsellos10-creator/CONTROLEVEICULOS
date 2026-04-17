@@ -26,6 +26,7 @@
         <button class="nav__item" data-view="cadastro">Cadastro</button>
         <button class="nav__item" data-view="uso">Registrar Uso</button>
         <button class="nav__item" data-view="manutencao">Manutenção</button>
+        <button class="nav__item" data-view="multas">Multas</button>
         <button class="nav__item" data-view="financeiro">Financeiro</button>
         <button class="nav__item" data-view="relatorios">Relatórios</button>
         <button class="nav__item" data-view="configuracoes">Configurações</button>
@@ -343,86 +344,155 @@
               <div id="maintenanceList" class="data-list"></div>
             </div>
           </div>
+
         </section>
 
-        <section class="view" id="view-financeiro">
-          <div class="panel filter-panel">
-            <form id="financialFilterForm" class="inline-form">
-              <label><span>Data inicial</span><input type="date" id="financialStartDate"></label>
-              <label><span>Data final</span><input type="date" id="financialEndDate"></label>
-              <button class="button" type="submit">Filtrar</button>
-            </form>
-          </div>
-
+        <section class="view" id="view-multas">
           <div class="dashboard-columns">
             <div class="panel">
-              <div class="section-heading"><h3>Lançamento de despesa</h3></div>
-              <form id="expenseForm" class="grid-form">
-                <input type="hidden" id="expenseId">
-                <label><span>Veículo</span><select id="expenseVehicle" required></select></label>
-                <label><span>Modelo de despesa</span><select id="expenseModel"></select></label>
-                <label><span>Descrição</span><input type="text" id="expenseDescription" required></label>
-                <label><span>Categoria</span><select id="expenseCategory" required></select></label>
-                <label><span>Tipo</span>
-                  <select id="expenseType" required>
-                    <option value="FIXA">Fixa</option>
-                    <option value="VARIAVEL">Variável</option>
-                  </select>
-                </label>
-                <label><span>Valor</span><input type="number" id="expenseValue" min="0" step="0.01" required></label>
-                <label><span>Data da despesa</span><input type="date" id="expenseDate" required></label>
-                <label><span>Vencimento</span><input type="date" id="expenseDueDate"></label>
-                <label><span>Pago</span>
-                  <select id="expensePaid">
-                    <option value="false">Não</option>
-                    <option value="true">Sim</option>
-                  </select>
-                </label>
-                <label><span>Forma de pagamento</span>
-                  <select id="expensePaymentMethod">
-                    <option value="A_VISTA">À vista</option>
-                    <option value="CARTAO">Cartão</option>
-                    <option value="BOLETO">Boleto</option>
-                    <option value="PIX">Pix</option>
-                    <option value="TRANSFERENCIA">Transferência</option>
-                  </select>
-                </label>
-                <label><span>Titular do cartão</span><input type="text" id="expenseCardHolder"></label>
-                <label><span>Recorrente</span>
-                  <select id="expenseRecurring">
-                    <option value="false">Não</option>
-                    <option value="true">Sim</option>
-                  </select>
-                </label>
-                <label><span>Tipo de recorrência</span>
-                  <select id="expenseRecurrenceType">
-                    <option value="SEM_RECORRENCIA">Sem recorrência</option>
-                    <option value="SEMANAL">Semanal</option>
-                    <option value="QUINZENAL">Quinzenal</option>
-                    <option value="MENSAL">Mensal</option>
-                    <option value="ANUAL">Anual</option>
-                  </select>
-                </label>
-                <label><span>Dia da recorrência</span><input type="number" id="expenseRecurrenceDay" min="1" max="31"></label>
-                <label><span>Quantidade de parcelas</span><input type="number" id="expenseInstallments" min="1" step="1"></label>
-                <label><span>Parcela atual</span><input type="number" id="expenseCurrentInstallment" min="1" step="1"></label>
-                <label class="field-full"><span>Observação</span><textarea id="expenseObservation" rows="3"></textarea></label>
+              <div class="section-heading">
+                <div>
+                  <span class="eyebrow">Infrações</span>
+                  <h3>Registrar multa</h3>
+                </div>
+              </div>
+              <form id="fineForm" class="grid-form">
+                <input type="hidden" id="fineId">
+                <label><span>Veículo</span><select id="fineVehicle" required></select></label>
+                <label><span>Valor</span><input type="number" id="fineAmount" min="0" step="0.01" required></label>
+                <label><span>Data da multa</span><input type="date" id="fineDate" required></label>
+                <label><span>Condutor</span><select id="fineDriver" required></select></label>
+                <label><span>Local</span><input type="text" id="fineLocation" required></label>
+                <label><span>Vencimento</span><input type="date" id="fineDueDate" required></label>
+                <label class="field-full"><span>Observação</span><textarea id="fineObservation" rows="3"></textarea></label>
                 <div class="form-actions">
-                  <button class="button" type="submit">Salvar despesa</button>
-                  <button class="button button--secondary" type="button" data-reset-form="expenseForm">Limpar</button>
+                  <button class="button" type="submit">Salvar multa</button>
+                  <button class="button button--secondary" type="button" data-reset-form="fineForm">Limpar</button>
                 </div>
               </form>
             </div>
 
             <div class="panel">
-              <div class="section-heading"><h3>Despesas</h3></div>
-              <div id="expenseList" class="data-list"></div>
+              <div class="section-heading"><h3>Histórico de multas</h3></div>
+              <div id="fineList" class="data-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="view-financeiro">
+          <div class="tabs finance-tabs">
+            <button class="tab finance-tab is-active" data-financial-tab="lancamentos">Lançamentos</button>
+            <button class="tab finance-tab" data-financial-tab="contas">Contas a pagar</button>
+          </div>
+
+          <div class="financial-tab-panel is-active" id="financial-tab-lancamentos">
+            <div class="panel filter-panel">
+              <form id="financialFilterForm" class="inline-form">
+                <label><span>Data inicial</span><input type="date" id="financialStartDate"></label>
+                <label><span>Data final</span><input type="date" id="financialEndDate"></label>
+                <button class="button" type="submit">Filtrar</button>
+              </form>
+            </div>
+
+            <div class="dashboard-columns">
+              <div class="panel">
+                <div class="section-heading"><h3>Lançamento de despesa</h3></div>
+                <form id="expenseForm" class="grid-form">
+                  <input type="hidden" id="expenseId">
+                  <input type="hidden" id="expenseResponsible" value="FELIPE">
+                  <label><span>Veículo</span><select id="expenseVehicle" required></select></label>
+                  <label><span>Modelo de despesa</span><select id="expenseModel"></select></label>
+                  <label><span>Descrição</span><input type="text" id="expenseDescription" required></label>
+                  <label><span>Categoria</span><select id="expenseCategory" required></select></label>
+                  <label><span>Tipo</span>
+                    <select id="expenseType" required>
+                      <option value="FIXA">Fixa</option>
+                      <option value="VARIAVEL">Variável</option>
+                    </select>
+                  </label>
+                  <label><span>Valor</span><input type="number" id="expenseValue" min="0" step="0.01" required></label>
+                  <label><span>Data da despesa</span><input type="date" id="expenseDate" required></label>
+                  <label><span>Vencimento</span><input type="date" id="expenseDueDate"></label>
+                  <label><span>Pago</span>
+                    <select id="expensePaid">
+                      <option value="false">Não</option>
+                      <option value="true">Sim</option>
+                    </select>
+                  </label>
+                  <label><span>Forma de pagamento</span>
+                    <select id="expensePaymentMethod">
+                      <option value="A_VISTA">À vista</option>
+                      <option value="CARTAO">Cartão</option>
+                      <option value="BOLETO">Boleto</option>
+                      <option value="PIX">Pix</option>
+                      <option value="TRANSFERENCIA">Transferência</option>
+                    </select>
+                  </label>
+                  <label><span>Titular do cartão</span><input type="text" id="expenseCardHolder"></label>
+                  <label><span>Recorrente</span>
+                    <select id="expenseRecurring">
+                      <option value="false">Não</option>
+                      <option value="true">Sim</option>
+                    </select>
+                  </label>
+                  <label><span>Tipo de recorrência</span>
+                    <select id="expenseRecurrenceType">
+                      <option value="SEM_RECORRENCIA">Sem recorrência</option>
+                      <option value="SEMANAL">Semanal</option>
+                      <option value="QUINZENAL">Quinzenal</option>
+                      <option value="MENSAL">Mensal</option>
+                      <option value="ANUAL">Anual</option>
+                    </select>
+                  </label>
+                  <label><span>Dia da recorrência</span><input type="number" id="expenseRecurrenceDay" min="1" max="31"></label>
+                  <label><span>Quantidade de parcelas</span><input type="number" id="expenseInstallments" min="1" step="1"></label>
+                  <label><span>Parcela atual</span><input type="number" id="expenseCurrentInstallment" min="1" step="1"></label>
+                  <label class="field-full"><span>Observação</span><textarea id="expenseObservation" rows="3"></textarea></label>
+                  <div class="form-actions">
+                    <button class="button" type="submit">Salvar despesa</button>
+                    <button class="button button--secondary" type="button" data-reset-form="expenseForm">Limpar</button>
+                  </div>
+                </form>
+              </div>
+
+              <div class="panel">
+                <div class="section-heading"><h3>Despesas</h3></div>
+                <div id="expenseList" class="data-list"></div>
+              </div>
             </div>
           </div>
 
-          <div class="panel">
-            <div class="section-heading"><h3>Contas a pagar</h3></div>
-            <div id="payablesList" class="data-list"></div>
+          <div class="financial-tab-panel" id="financial-tab-contas">
+            <div class="panel filter-panel filter-panel--stacked">
+              <div class="section-heading">
+                <div>
+                  <span class="eyebrow">Financeiro</span>
+                  <h3>Contas a pagar</h3>
+                </div>
+              </div>
+              <form id="payablesFilterForm" class="payables-filter-form">
+                <label><span>Período inicial</span><input type="date" id="payablesStartDate"></label>
+                <label><span>Período final</span><input type="date" id="payablesEndDate"></label>
+                <label><span>Categoria</span><select id="payablesCategoryFilter"></select></label>
+                <label><span>Modelo de despesa</span><select id="payablesExpenseModelFilter"></select></label>
+                <label><span>Status</span>
+                  <select id="payablesStatusFilter">
+                    <option value="">Todos</option>
+                    <option value="ABERTO">Em aberto</option>
+                    <option value="PAGO">Pago</option>
+                  </select>
+                </label>
+                <div class="form-actions">
+                  <button class="button" type="submit">Aplicar filtros</button>
+                  <button class="button button--secondary" type="button" id="clearPayablesFilters">Limpar filtros</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="panel">
+              <div class="section-heading"><h3>Registros financeiros</h3></div>
+              <div id="payablesList"></div>
+            </div>
           </div>
         </section>
 
@@ -457,6 +527,11 @@
               <div class="section-heading"><h3>Despesas por período</h3></div>
               <div id="expenseReportList" class="data-list"></div>
             </div>
+          </div>
+
+          <div class="panel">
+            <div class="section-heading"><h3>Multas por período</h3></div>
+            <div id="fineReportList" class="data-list"></div>
           </div>
         </section>
 

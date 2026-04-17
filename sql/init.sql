@@ -1,4 +1,4 @@
-create extension if not exists pgcrypto;
+﻿create extension if not exists pgcrypto;
 
 create or replace function public.set_updated_at()
 returns trigger
@@ -140,12 +140,26 @@ create table if not exists public.manutencoes (
   updated_at timestamptz not null default timezone('utc', now())
 );
 
+create table if not exists public.multas (
+  id uuid primary key default gen_random_uuid(),
+  veiculo_id uuid not null references public.veiculos(id) on delete restrict,
+  valor numeric(12,2) not null check (valor > 0),
+  data_multa date not null,
+  local text not null,
+  condutor text not null check (condutor in ('FELIPE', 'EVERTON')),
+  vencimento date not null,
+  observacao text,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
 create unique index if not exists usos_felipe_aberto_idx
   on public.usos (veiculo_id)
   where usuario_uso = 'FELIPE' and status = 'ABERTO';
 
 create index if not exists despesas_data_idx on public.despesas (data_despesa);
 create index if not exists manutencoes_data_idx on public.manutencoes (data_manutencao);
+create index if not exists multas_data_idx on public.multas (data_multa);
 create index if not exists usos_data_inicio_idx on public.usos (data_inicio);
 create index if not exists usos_usuario_idx on public.usos (usuario_uso);
 
@@ -156,7 +170,7 @@ as $$
 begin
   if new.km_final is not null then
     if new.km_final < new.km_inicial then
-      raise exception 'KM final não pode ser menor que KM inicial.';
+      raise exception 'KM final nÃ£o pode ser menor que KM inicial.';
     end if;
     new.km_rodado = new.km_final - new.km_inicial;
   else
@@ -201,6 +215,11 @@ create trigger trg_manutencoes_updated_at
 before update on public.manutencoes
 for each row execute function public.set_updated_at();
 
+drop trigger if exists trg_multas_updated_at on public.multas;
+create trigger trg_multas_updated_at
+before update on public.multas
+for each row execute function public.set_updated_at();
+
 drop trigger if exists trg_usos_updated_at on public.usos;
 create trigger trg_usos_updated_at
 before update on public.usos
@@ -226,7 +245,7 @@ declare
   v_new_use_id uuid;
 begin
   if p_km_inicial is null or p_km_inicial < 0 then
-    raise exception 'Informe um KM inicial válido.';
+    raise exception 'Informe um KM inicial vÃ¡lido.';
   end if;
 
   if exists (
@@ -236,7 +255,7 @@ begin
       and usuario_uso = 'FELIPE'
       and status = 'ABERTO'
   ) then
-    raise exception 'Já existe um uso aberto do Felipe para este veículo.';
+    raise exception 'JÃ¡ existe um uso aberto do Felipe para este veÃ­culo.';
   end if;
 
   select *
@@ -250,7 +269,7 @@ begin
 
   if found then
     if p_km_inicial < v_last_felipe.km_final then
-      raise exception 'O KM inicial não pode ser menor que o último KM final do Felipe.';
+      raise exception 'O KM inicial nÃ£o pode ser menor que o Ãºltimo KM final do Felipe.';
     end if;
 
     if p_km_inicial > v_last_felipe.km_final then
@@ -274,7 +293,7 @@ begin
         timezone('utc', now()),
         'FINALIZADO',
         true,
-        'Uso inferido automaticamente pela diferença entre o último KM final do Felipe e o novo KM inicial.'
+        'Uso inferido automaticamente pela diferenÃ§a entre o Ãºltimo KM final do Felipe e o novo KM inicial.'
       );
     end if;
   end if;
@@ -321,7 +340,7 @@ declare
   v_use public.usos%rowtype;
 begin
   if p_km_final is null or p_km_final < 0 then
-    raise exception 'Informe um KM final válido.';
+    raise exception 'Informe um KM final vÃ¡lido.';
   end if;
 
   select *
@@ -333,11 +352,11 @@ begin
   limit 1;
 
   if not found then
-    raise exception 'Uso aberto do Felipe não encontrado.';
+    raise exception 'Uso aberto do Felipe nÃ£o encontrado.';
   end if;
 
   if p_km_final < v_use.km_inicial then
-    raise exception 'O KM final não pode ser menor que o KM inicial.';
+    raise exception 'O KM final nÃ£o pode ser menor que o KM inicial.';
   end if;
 
   update public.usos
@@ -360,6 +379,7 @@ $$;
 
 alter table public.app_settings enable row level security;
 alter table public.manutencoes enable row level security;
+alter table public.multas enable row level security;
 alter table public.veiculos enable row level security;
 alter table public.categorias_despesa enable row level security;
 alter table public.modelos_despesa enable row level security;
@@ -368,6 +388,7 @@ alter table public.usos enable row level security;
 
 drop policy if exists authenticated_all_app_settings on public.app_settings;
 drop policy if exists authenticated_all_manutencoes on public.manutencoes;
+drop policy if exists authenticated_all_multas on public.multas;
 drop policy if exists authenticated_all_veiculos on public.veiculos;
 drop policy if exists authenticated_all_categorias on public.categorias_despesa;
 drop policy if exists authenticated_all_modelos on public.modelos_despesa;
@@ -380,6 +401,11 @@ using (true)
 with check (true);
 
 create policy authenticated_all_manutencoes on public.manutencoes
+for all to authenticated
+using (true)
+with check (true);
+
+create policy authenticated_all_multas on public.multas
 for all to authenticated
 using (true)
 with check (true);
@@ -415,7 +441,8 @@ grant execute on function public.finish_felipe_use(uuid, numeric, text) to authe
 insert into public.categorias_despesa (nome, ativo)
 values
   ('Abastecimento', true),
-  ('Manutenção', true),
+  ('ManutenÃ§Ã£o', true),
+  ('Multa', true),
   ('Seguro', true),
   ('Impostos', true),
   ('Lavagem', true),

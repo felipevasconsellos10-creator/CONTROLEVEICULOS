@@ -324,7 +324,11 @@ async function handleSettingsSubmit(payload) {
 
 async function handleStartUse(payload) {
   await api.startUse(payload);
-  ui.notify(`Uso iniciado. Se houve diferença de quilometragem, o uso de ${state.settings?.nome_segundo_condutor || "Everton"} foi inferido automaticamente.`);
+  const vehicle = state.vehicles.find((item) => item.id === payload.veiculo_id);
+  const inferenceNote = vehicle?.tipo_veiculo === "MOTO"
+    ? "A moto fica integralmente no controle do Felipe."
+    : `Se houve diferença de quilometragem, o uso de ${state.settings?.nome_segundo_condutor || "Everton"} foi inferido automaticamente.`;
+  ui.notify(`Uso iniciado. ${inferenceNote}`);
   await refreshAppData();
 }
 

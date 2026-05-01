@@ -91,6 +91,14 @@
                 <span>Período final</span>
                 <input type="date" id="dashboardEndDate">
               </label>
+              <label>
+                <span>Veículo</span>
+                <select id="dashboardVehicleType">
+                  <option value="CARRO">Carro</option>
+                  <option value="MOTO">Moto</option>
+                  <option value="">Carro + Moto</option>
+                </select>
+              </label>
               <button class="button" type="submit">Atualizar</button>
             </form>
             <div class="filter-actions">
@@ -183,6 +191,12 @@
               <form id="vehicleForm" class="grid-form">
                 <input type="hidden" id="vehicleId">
                 <label><span>Nome do veículo</span><input type="text" id="vehicleName" required></label>
+                <label><span>Tipo</span>
+                  <select id="vehicleType" required>
+                    <option value="CARRO">Carro</option>
+                    <option value="MOTO">Moto</option>
+                  </select>
+                </label>
                 <label><span>Placa</span><input type="text" id="vehiclePlate" required maxlength="10"></label>
                 <label><span>Renavam</span><input type="text" id="vehicleRenavam" maxlength="20"></label>
                 <label><span>KM atual</span><input type="number" id="vehicleKmAtual" min="0" step="0.01" required></label>
@@ -320,7 +334,7 @@
                 <input type="hidden" id="maintenanceId">
                 <label><span>Veículo</span><select id="maintenanceVehicle" required></select></label>
                 <label><span>Data</span><input type="date" id="maintenanceDate" required></label>
-                <label class="field-full"><span>Problema que o carro apresenta</span><textarea id="maintenanceProblem" rows="3" required></textarea></label>
+                <label class="field-full"><span>Problema que o veículo apresenta</span><textarea id="maintenanceProblem" rows="3" required></textarea></label>
                 <label class="field-full"><span>Análise do mecânico</span><textarea id="maintenanceAnalysis" rows="3" required></textarea></label>
                 <label><span>Peça para troca</span><input type="text" id="maintenancePart"></label>
                 <label><span>Serviço</span><input type="text" id="maintenanceService"></label>
@@ -501,6 +515,14 @@
             <form id="reportFilterForm" class="inline-form">
               <label><span>Data inicial</span><input type="date" id="reportStartDate"></label>
               <label><span>Data final</span><input type="date" id="reportEndDate"></label>
+              <label>
+                <span>Veículo</span>
+                <select id="reportVehicleType">
+                  <option value="CARRO">Carro</option>
+                  <option value="MOTO">Moto</option>
+                  <option value="">Carro + Moto</option>
+                </select>
+              </label>
               <button class="button" type="submit">Gerar</button>
             </form>
           </div>

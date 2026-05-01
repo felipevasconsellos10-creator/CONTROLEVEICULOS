@@ -50,7 +50,7 @@ export function createApi(supabase) {
   async function fetchExpenses(range) {
     let query = supabase
       .from(TABLES.expenses)
-      .select("*, veiculos(nome), categorias_despesa(nome), modelos_despesa(descricao)")
+      .select("*, veiculos(nome,tipo_veiculo), categorias_despesa(nome), modelos_despesa(descricao)")
       .order("data_despesa", { ascending: false });
 
     query = applyDateRange(query, "data_despesa", range);
@@ -63,7 +63,7 @@ export function createApi(supabase) {
   async function fetchMaintenances() {
     const { data, error } = await supabase
       .from(TABLES.maintenances)
-      .select("*, veiculos(nome)")
+      .select("*, veiculos(nome,tipo_veiculo)")
       .order("data_manutencao", { ascending: false });
     if (error) throw error;
     return data || [];
@@ -72,7 +72,7 @@ export function createApi(supabase) {
   async function fetchFines() {
     const { data, error } = await supabase
       .from(TABLES.fines)
-      .select("*, veiculos(nome)")
+      .select("*, veiculos(nome,tipo_veiculo)")
       .order("data_multa", { ascending: false });
     if (error) throw error;
     return data || [];
@@ -81,7 +81,7 @@ export function createApi(supabase) {
   async function fetchUsages() {
     const { data, error } = await supabase
       .from(TABLES.usages)
-      .select("*, veiculos(nome)")
+      .select("*, veiculos(nome,tipo_veiculo)")
       .order("data_inicio", { ascending: false });
     if (error) throw error;
     return data || [];

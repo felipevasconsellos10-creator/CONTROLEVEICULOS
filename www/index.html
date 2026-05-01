@@ -1,0 +1,589 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Carro Compartilhado</title>
+  <meta name="description" content="Sistema para controle de uso, despesas e rateio de carro compartilhado.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar__header">
+        <div>
+          <span class="eyebrow">Mobilidade</span>
+          <h1 id="appTitle">Carro Compartilhado</h1>
+        </div>
+        <button class="icon-button icon-button--ghost desktop-hidden" id="closeSidebar" aria-label="Fechar menu">&times;</button>
+      </div>
+
+      <nav class="nav">
+        <button class="nav__item is-active" data-view="dashboard">Dashboard</button>
+        <button class="nav__item" data-view="cadastro">Cadastro</button>
+        <button class="nav__item" data-view="uso">Registrar Uso</button>
+        <button class="nav__item" data-view="manutencao">Manutenção</button>
+        <button class="nav__item" data-view="multas">Multas</button>
+        <button class="nav__item" data-view="financeiro">Financeiro</button>
+        <button class="nav__item" data-view="relatorios">Relatórios</button>
+        <button class="nav__item" data-view="configuracoes">Configurações</button>
+      </nav>
+
+      <div class="sidebar__footer">
+        <p id="sidebarOwner">Proprietário: Felipe</p>
+        <button class="button button--secondary button--block" id="logoutButton" type="button">Sair</button>
+      </div>
+    </aside>
+
+    <div class="backdrop" id="backdrop"></div>
+
+    <main class="content">
+      <header class="topbar">
+        <div class="topbar__left">
+          <button class="icon-button" id="openSidebar" aria-label="Abrir menu">&#9776;</button>
+          <div>
+            <span class="eyebrow">Painel</span>
+            <h2 id="viewTitle">Dashboard</h2>
+          </div>
+        </div>
+        <div class="topbar__right">
+          <button class="button button--secondary topbar-dashboard-link hidden" id="backToDashboard" type="button">Voltar ao dashboard</button>
+          <span class="status-badge" id="connectionBadge">Desconectado</span>
+        </div>
+      </header>
+
+      <section class="auth-card" id="authSection">
+        <div class="panel">
+          <div class="section-heading">
+            <div>
+              <span class="eyebrow">Acesso</span>
+              <h3>Entrar no sistema</h3>
+            </div>
+          </div>
+
+          <form id="loginForm" class="grid-form">
+            <label>
+              <span>E-mail</span>
+              <input type="email" id="loginEmail" required placeholder="felipe@exemplo.com">
+            </label>
+            <label>
+              <span>Senha</span>
+              <input type="password" id="loginPassword" required placeholder="Sua senha">
+            </label>
+            <button class="button" type="submit">Entrar</button>
+          </form>
+          <p class="helper-text">Use um usuário autenticado do Supabase para restringir o acesso do sistema ao Felipe.</p>
+        </div>
+      </section>
+
+      <div id="appContent" class="app-content hidden">
+        <section class="view is-active" id="view-dashboard">
+          <div class="panel filter-panel">
+            <form id="dashboardFilterForm" class="inline-form">
+              <label>
+                <span>Período inicial</span>
+                <input type="date" id="dashboardStartDate">
+              </label>
+              <label>
+                <span>Período final</span>
+                <input type="date" id="dashboardEndDate">
+              </label>
+              <label>
+                <span>Veículo</span>
+                <select id="dashboardVehicleType">
+                  <option value="CARRO">Carro</option>
+                  <option value="MOTO">Moto</option>
+                  <option value="">Carro + Moto</option>
+                </select>
+              </label>
+              <button class="button" type="submit">Atualizar</button>
+            </form>
+            <div class="filter-actions">
+              <button class="button button--accent filter-shortcut" id="dashboardUsageShortcut" type="button">Registrar uso</button>
+              <button class="button button--secondary filter-shortcut" id="dashboardMaintenanceShortcut" type="button">Registrar manutenção</button>
+              <button class="button button--secondary filter-shortcut" id="dashboardFuelShortcut" type="button">Registrar combustível</button>
+            </div>
+          </div>
+
+          <div class="panel quick-panel hidden" id="fuelQuickPanel">
+            <div class="section-heading">
+              <div>
+                <span class="eyebrow">Abastecimento</span>
+                <h3>Registro rápido de combustível</h3>
+              </div>
+            </div>
+            <form id="fuelForm" class="grid-form">
+              <label><span>Veículo</span><select id="fuelVehicle" required></select></label>
+              <label><span>Valor</span><input type="number" id="fuelValue" min="0" step="0.01" required></label>
+              <label><span>Litros abastecidos</span><input type="number" id="fuelLiters" min="0" step="0.001" required></label>
+              <label><span>Combustível</span>
+                <select id="fuelType" required>
+                  <option value="GASOLINA">Gasolina</option>
+                  <option value="ETANOL">Etanol</option>
+                  <option value="DIESEL">Diesel</option>
+                  <option value="GNV">GNV</option>
+                  <option value="FLEX">Flex</option>
+                </select>
+              </label>
+              <label><span>Valor por litro</span><input type="number" id="fuelPricePerLiter" min="0" step="0.001" readonly></label>
+              <label><span>Data</span><input type="date" id="fuelDate" required></label>
+              <label><span>Forma de pagamento</span>
+                <select id="fuelPaymentMethod">
+                  <option value="A_VISTA">À vista</option>
+                  <option value="CARTAO">Cartão</option>
+                  <option value="BOLETO">Boleto</option>
+                  <option value="PIX">Pix</option>
+                  <option value="TRANSFERENCIA">Transferência</option>
+                </select>
+              </label>
+              <label><span>Titular do cartão</span><input type="text" id="fuelCardHolder"></label>
+              <label class="field-full"><span>Observação</span><textarea id="fuelObservation" rows="3"></textarea></label>
+              <div class="form-actions">
+                <button class="button" type="submit">Salvar combustível</button>
+                <button class="button button--secondary" id="closeFuelPanel" type="button">Fechar</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card-grid" id="dashboardCards"></div>
+
+          <div class="dashboard-columns">
+            <article class="panel">
+              <div class="section-heading">
+                <div>
+                  <span class="eyebrow">Resumo</span>
+                  <h3>Financeiro do mês</h3>
+                </div>
+              </div>
+              <div id="monthlySummary" class="stack"></div>
+            </article>
+
+            <article class="panel">
+              <div class="section-heading">
+                <div>
+                  <span class="eyebrow">Manutenção</span>
+                  <h3>Troca de óleo</h3>
+                </div>
+              </div>
+              <div id="oilAlert" class="stack"></div>
+            </article>
+          </div>
+        </section>
+
+        <section class="view" id="view-cadastro">
+          <div class="tabs cadastro-tabs">
+            <button class="tab is-active" data-cadastro-tab="veiculos">Veículos</button>
+            <button class="tab" data-cadastro-tab="categorias">Categorias</button>
+            <button class="tab" data-cadastro-tab="modelos">Modelos de Despesa</button>
+          </div>
+
+          <div class="cadastro-tab is-active" id="tab-veiculos">
+            <div class="panel">
+              <div class="section-heading">
+                <div>
+                  <span class="eyebrow">Cadastro</span>
+                  <h3>Veículo</h3>
+                </div>
+              </div>
+              <form id="vehicleForm" class="grid-form">
+                <input type="hidden" id="vehicleId">
+                <label><span>Nome do veículo</span><input type="text" id="vehicleName" required></label>
+                <label><span>Tipo</span>
+                  <select id="vehicleType" required>
+                    <option value="CARRO">Carro</option>
+                    <option value="MOTO">Moto</option>
+                  </select>
+                </label>
+                <label><span>Placa</span><input type="text" id="vehiclePlate" required maxlength="10"></label>
+                <label><span>Renavam</span><input type="text" id="vehicleRenavam" maxlength="20"></label>
+                <label><span>KM atual</span><input type="number" id="vehicleKmAtual" min="0" step="0.01" required></label>
+                <label><span>KM troca de óleo</span><input type="number" id="vehicleKmTrocaOleo" min="0" step="0.01"></label>
+                <label><span>KM última troca</span><input type="number" id="vehicleKmUltimaTroca" min="0" step="0.01"></label>
+                <label><span>Data última troca de óleo</span><input type="date" id="vehicleDateUltimaTrocaOleo"></label>
+                <label><span>KM troca correia dentada</span><input type="number" id="vehicleKmTrocaCorreia" min="0" step="0.01"></label>
+                <label><span>KM última troca correia</span><input type="number" id="vehicleKmUltimaTrocaCorreia" min="0" step="0.01"></label>
+                <label><span>Data última troca correia</span><input type="date" id="vehicleDateUltimaTrocaCorreia"></label>
+                <label><span>Período próxima troca correia (meses)</span><input type="number" id="vehiclePeriodoTrocaCorreiaMeses" min="0" step="1"></label>
+                <label><span>Consumo médio (km/l)</span><input type="number" id="vehicleConsumo" min="0" step="0.01"></label>
+                <label class="checkbox-field"><input type="checkbox" id="vehicleActive" checked> <span>Ativo</span></label>
+                <div class="form-actions">
+                  <button class="button" type="submit">Salvar veículo</button>
+                  <button class="button button--secondary" type="button" data-reset-form="vehicleForm">Limpar</button>
+                </div>
+              </form>
+            </div>
+            <div class="panel">
+              <div class="section-heading"><h3>Veículos cadastrados</h3></div>
+              <div id="vehicleList" class="data-list"></div>
+            </div>
+          </div>
+
+          <div class="cadastro-tab" id="tab-categorias">
+            <div class="panel">
+              <div class="section-heading"><h3>Categoria de despesa</h3></div>
+              <form id="categoryForm" class="grid-form">
+                <input type="hidden" id="categoryId">
+                <label><span>Nome da categoria</span><input type="text" id="categoryName" required></label>
+                <label class="checkbox-field"><input type="checkbox" id="categoryActive" checked> <span>Ativo</span></label>
+                <div class="form-actions">
+                  <button class="button" type="submit">Salvar categoria</button>
+                  <button class="button button--secondary" type="button" data-reset-form="categoryForm">Limpar</button>
+                </div>
+              </form>
+            </div>
+            <div class="panel">
+              <div class="section-heading"><h3>Categorias cadastradas</h3></div>
+              <div id="categoryList" class="data-list data-list--compact"></div>
+            </div>
+          </div>
+
+          <div class="cadastro-tab" id="tab-modelos">
+            <div class="panel">
+              <div class="section-heading"><h3>Modelo de despesa</h3></div>
+              <form id="expenseModelForm" class="grid-form">
+                <input type="hidden" id="expenseModelId">
+                <label><span>Descrição</span><input type="text" id="expenseModelDescription" required></label>
+                <label><span>Categoria</span><select id="expenseModelCategory" required></select></label>
+                <label><span>Tipo da despesa</span>
+                  <select id="expenseModelType" required>
+                    <option value="FIXA">Fixa</option>
+                    <option value="VARIAVEL">Variável</option>
+                  </select>
+                </label>
+                <label><span>Recorrente</span>
+                  <select id="expenseModelRecurring">
+                    <option value="false">Não</option>
+                    <option value="true">Sim</option>
+                  </select>
+                </label>
+                <label><span>Tipo de recorrência</span>
+                  <select id="expenseModelRecurrenceType">
+                    <option value="SEM_RECORRENCIA">Sem recorrência</option>
+                    <option value="SEMANAL">Semanal</option>
+                    <option value="QUINZENAL">Quinzenal</option>
+                    <option value="MENSAL">Mensal</option>
+                    <option value="ANUAL">Anual</option>
+                  </select>
+                </label>
+                <label><span>Dia da recorrência</span><input type="number" id="expenseModelRecurrenceDay" min="1" max="31"></label>
+                <label><span>Quantidade de parcelas</span><input type="number" id="expenseModelInstallments" min="1" step="1"></label>
+                <label class="field-full"><span>Observação</span><textarea id="expenseModelObservation" rows="3"></textarea></label>
+                <div class="form-actions">
+                  <button class="button" type="submit">Salvar modelo</button>
+                  <button class="button button--secondary" type="button" data-reset-form="expenseModelForm">Limpar</button>
+                </div>
+              </form>
+            </div>
+            <div class="panel">
+              <div class="section-heading"><h3>Modelos cadastrados</h3></div>
+              <div id="expenseModelList" class="data-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="view-uso">
+          <div class="dashboard-columns">
+            <div class="panel">
+              <div class="section-heading">
+                <div>
+                  <span class="eyebrow">Uso do carro</span>
+                  <h3>Registrar uso do Felipe</h3>
+                </div>
+              </div>
+              <form id="startUseForm" class="grid-form">
+                <label><span>Veículo</span><select id="useVehicleStart" required></select></label>
+                <label><span>KM inicial</span><input type="number" id="useKmStart" min="0" step="0.01" required></label>
+                <label class="field-full"><span>Observação</span><textarea id="useObservationStart" rows="3"></textarea></label>
+                <div class="form-actions">
+                  <button class="button" type="submit">Iniciar uso</button>
+                </div>
+              </form>
+
+              <hr class="divider">
+
+              <form id="finishUseForm" class="grid-form">
+                <label><span>Uso aberto</span><select id="openUseSelect" required></select></label>
+                <label><span>KM final</span><input type="number" id="useKmEnd" min="0" step="0.01" required></label>
+                <label class="field-full"><span>Observação</span><textarea id="useObservationEnd" rows="3"></textarea></label>
+                <div class="form-actions">
+                  <button class="button button--accent" type="submit">Finalizar uso</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="panel">
+              <div class="section-heading"><h3>Últimos usos</h3></div>
+              <div id="usageList" class="data-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="view-manutencao">
+          <div class="dashboard-columns">
+            <div class="panel">
+              <div class="section-heading">
+                <div>
+                  <span class="eyebrow">Oficina</span>
+                  <h3>Registrar manutenção</h3>
+                </div>
+              </div>
+              <form id="maintenanceForm" class="grid-form">
+                <input type="hidden" id="maintenanceId">
+                <label><span>Veículo</span><select id="maintenanceVehicle" required></select></label>
+                <label><span>Data</span><input type="date" id="maintenanceDate" required></label>
+                <label class="field-full"><span>Problema que o veículo apresenta</span><textarea id="maintenanceProblem" rows="3" required></textarea></label>
+                <label class="field-full"><span>Análise do mecânico</span><textarea id="maintenanceAnalysis" rows="3" required></textarea></label>
+                <label><span>Peça para troca</span><input type="text" id="maintenancePart"></label>
+                <label><span>Serviço</span><input type="text" id="maintenanceService"></label>
+                <label><span>Direcionar para financeiro</span>
+                  <select id="maintenanceSendToFinancial">
+                    <option value="true">Sim</option>
+                    <option value="false">Não</option>
+                  </select>
+                </label>
+                <label class="checkbox-field"><input type="checkbox" id="maintenanceResolved" checked> <span>Resolvido</span></label>
+                <label class="field-full"><span>Observação</span><textarea id="maintenanceObservation" rows="3"></textarea></label>
+                <div class="form-actions">
+                  <button class="button" type="submit">Salvar manutenção</button>
+                  <button class="button button--secondary" type="button" data-reset-form="maintenanceForm">Limpar</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="panel">
+              <div class="section-heading"><h3>Histórico de manutenções</h3></div>
+              <div id="maintenanceList" class="data-list"></div>
+            </div>
+          </div>
+
+        </section>
+
+        <section class="view" id="view-multas">
+          <div class="dashboard-columns">
+            <div class="panel">
+              <div class="section-heading">
+                <div>
+                  <span class="eyebrow">Infrações</span>
+                  <h3>Registrar multa</h3>
+                </div>
+              </div>
+              <form id="fineForm" class="grid-form">
+                <input type="hidden" id="fineId">
+                <label><span>Veículo</span><select id="fineVehicle" required></select></label>
+                <label><span>Valor</span><input type="number" id="fineAmount" min="0" step="0.01" required></label>
+                <label><span>Data da multa</span><input type="date" id="fineDate" required></label>
+                <label><span>Condutor</span><select id="fineDriver" required></select></label>
+                <label><span>Local</span><input type="text" id="fineLocation" required></label>
+                <label><span>Vencimento</span><input type="date" id="fineDueDate" required></label>
+                <label class="field-full"><span>Observação</span><textarea id="fineObservation" rows="3"></textarea></label>
+                <div class="form-actions">
+                  <button class="button" type="submit">Salvar multa</button>
+                  <button class="button button--secondary" type="button" data-reset-form="fineForm">Limpar</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="panel">
+              <div class="section-heading"><h3>Histórico de multas</h3></div>
+              <div id="fineList" class="data-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="view-financeiro">
+          <div class="tabs finance-tabs">
+            <button class="tab finance-tab is-active" data-financial-tab="lancamentos">Lançamentos</button>
+            <button class="tab finance-tab" data-financial-tab="contas">Contas a pagar</button>
+          </div>
+
+          <div class="financial-tab-panel is-active" id="financial-tab-lancamentos">
+            <div class="panel filter-panel">
+              <form id="financialFilterForm" class="inline-form">
+                <label><span>Data inicial</span><input type="date" id="financialStartDate"></label>
+                <label><span>Data final</span><input type="date" id="financialEndDate"></label>
+                <button class="button" type="submit">Filtrar</button>
+              </form>
+            </div>
+
+            <div class="dashboard-columns">
+              <div class="panel">
+                <div class="section-heading"><h3>Lançamento de despesa</h3></div>
+                <form id="expenseForm" class="grid-form">
+                  <input type="hidden" id="expenseId">
+                  <input type="hidden" id="expenseResponsible" value="FELIPE">
+                  <label><span>Veículo</span><select id="expenseVehicle" required></select></label>
+                  <label><span>Modelo de despesa</span><select id="expenseModel"></select></label>
+                  <label><span>Descrição</span><input type="text" id="expenseDescription" required></label>
+                  <label><span>Categoria</span><select id="expenseCategory" required></select></label>
+                  <label><span>Tipo</span>
+                    <select id="expenseType" required>
+                      <option value="FIXA">Fixa</option>
+                      <option value="VARIAVEL">Variável</option>
+                    </select>
+                  </label>
+                  <label><span>Valor</span><input type="number" id="expenseValue" min="0" step="0.01" required></label>
+                  <label><span>Data da despesa</span><input type="date" id="expenseDate" required></label>
+                  <label><span>Vencimento</span><input type="date" id="expenseDueDate"></label>
+                  <label><span>Pago</span>
+                    <select id="expensePaid">
+                      <option value="false">Não</option>
+                      <option value="true">Sim</option>
+                    </select>
+                  </label>
+                  <label><span>Forma de pagamento</span>
+                    <select id="expensePaymentMethod">
+                      <option value="A_VISTA">À vista</option>
+                      <option value="CARTAO">Cartão</option>
+                      <option value="BOLETO">Boleto</option>
+                      <option value="PIX">Pix</option>
+                      <option value="TRANSFERENCIA">Transferência</option>
+                    </select>
+                  </label>
+                  <label><span>Titular do cartão</span><input type="text" id="expenseCardHolder"></label>
+                  <label><span>Recorrente</span>
+                    <select id="expenseRecurring">
+                      <option value="false">Não</option>
+                      <option value="true">Sim</option>
+                    </select>
+                  </label>
+                  <label><span>Tipo de recorrência</span>
+                    <select id="expenseRecurrenceType">
+                      <option value="SEM_RECORRENCIA">Sem recorrência</option>
+                      <option value="SEMANAL">Semanal</option>
+                      <option value="QUINZENAL">Quinzenal</option>
+                      <option value="MENSAL">Mensal</option>
+                      <option value="ANUAL">Anual</option>
+                    </select>
+                  </label>
+                  <label><span>Dia da recorrência</span><input type="number" id="expenseRecurrenceDay" min="1" max="31"></label>
+                  <label><span>Quantidade de parcelas</span><input type="number" id="expenseInstallments" min="1" step="1"></label>
+                  <label><span>Parcela atual</span><input type="number" id="expenseCurrentInstallment" min="1" step="1"></label>
+                  <label class="field-full"><span>Observação</span><textarea id="expenseObservation" rows="3"></textarea></label>
+                  <div class="form-actions">
+                    <button class="button" type="submit">Salvar despesa</button>
+                    <button class="button button--secondary" type="button" data-reset-form="expenseForm">Limpar</button>
+                  </div>
+                </form>
+              </div>
+
+              <div class="panel">
+                <div class="section-heading"><h3>Despesas</h3></div>
+                <div id="expenseList" class="data-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="financial-tab-panel" id="financial-tab-contas">
+            <div class="panel filter-panel filter-panel--stacked">
+              <div class="section-heading">
+                <div>
+                  <span class="eyebrow">Financeiro</span>
+                  <h3>Contas a pagar</h3>
+                </div>
+              </div>
+              <form id="payablesFilterForm" class="payables-filter-form">
+                <label><span>Período inicial</span><input type="date" id="payablesStartDate"></label>
+                <label><span>Período final</span><input type="date" id="payablesEndDate"></label>
+                <label><span>Categoria</span><select id="payablesCategoryFilter"></select></label>
+                <label><span>Modelo de despesa</span><select id="payablesExpenseModelFilter"></select></label>
+                <label><span>Status</span>
+                  <select id="payablesStatusFilter">
+                    <option value="">Todos</option>
+                    <option value="ABERTO">Em aberto</option>
+                    <option value="PAGO">Pago</option>
+                  </select>
+                </label>
+                <div class="form-actions">
+                  <button class="button" type="submit">Aplicar filtros</button>
+                  <button class="button button--secondary" type="button" id="clearPayablesFilters">Limpar filtros</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="panel">
+              <div class="section-heading"><h3>Registros financeiros</h3></div>
+              <div id="payablesList"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="view-relatorios">
+          <div class="panel filter-panel">
+            <form id="reportFilterForm" class="inline-form">
+              <label><span>Data inicial</span><input type="date" id="reportStartDate"></label>
+              <label><span>Data final</span><input type="date" id="reportEndDate"></label>
+              <label>
+                <span>Veículo</span>
+                <select id="reportVehicleType">
+                  <option value="CARRO">Carro</option>
+                  <option value="MOTO">Moto</option>
+                  <option value="">Carro + Moto</option>
+                </select>
+              </label>
+              <button class="button" type="submit">Gerar</button>
+            </form>
+          </div>
+
+          <div class="card-grid" id="reportCards"></div>
+
+          <div class="dashboard-columns">
+            <div class="panel">
+              <div class="section-heading"><h3>Rateio por período</h3></div>
+              <div id="apportionmentSummary" class="stack"></div>
+            </div>
+            <div class="panel">
+              <div class="section-heading"><h3>Relatório de abastecimento e consumo</h3></div>
+              <div id="consumptionSummary" class="stack"></div>
+            </div>
+          </div>
+
+          <div class="dashboard-columns">
+            <div class="panel">
+              <div class="section-heading"><h3>Uso por usuário</h3></div>
+              <div id="usageReportList" class="data-list"></div>
+            </div>
+            <div class="panel">
+              <div class="section-heading"><h3>Despesas por período</h3></div>
+              <div id="expenseReportList" class="data-list"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="section-heading"><h3>Multas por período</h3></div>
+            <div id="fineReportList" class="data-list"></div>
+          </div>
+        </section>
+
+        <section class="view" id="view-configuracoes">
+          <div class="panel">
+            <div class="section-heading">
+              <div>
+                <span class="eyebrow">Sistema</span>
+                <h3>Configurações</h3>
+              </div>
+            </div>
+            <form id="settingsForm" class="grid-form">
+              <label><span>Nome do app</span><input type="text" id="settingsAppName" required></label>
+              <label><span>Nome do proprietário</span><input type="text" id="settingsOwnerName" required></label>
+              <label><span>Nome do segundo condutor</span><input type="text" id="settingsSecondaryDriver" required></label>
+              <label><span>Veículo padrão</span><select id="settingsDefaultVehicle"></select></label>
+              <div class="form-actions">
+                <button class="button" type="submit">Salvar configurações</button>
+              </div>
+            </form>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/js/supabase.js"></script>
+  <script type="module" src="assets/js/app.js"></script>
+</body>
+</html>

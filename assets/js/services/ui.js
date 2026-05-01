@@ -90,6 +90,10 @@ function getPayablesFilters() {
   };
 }
 
+function getVehicleTypeLabel(type) {
+  return type === "MOTO" ? "Moto" : "Carro";
+}
+
 function getExpenseStatusLabel(expense) {
   return expense.pago ? "Pago" : "Em aberto";
 }
@@ -189,6 +193,18 @@ export function createUi(state, api) {
     return userCode || "-";
   }
 
+  function getVehicleById(vehicleId) {
+    return state.vehicles.find((vehicle) => vehicle.id === vehicleId) || null;
+  }
+
+  function getRecordVehicleType(record) {
+    return record.veiculos?.tipo_veiculo || getVehicleById(record.veiculo_id)?.tipo_veiculo || "CARRO";
+  }
+
+  function matchesVehicleType(record, vehicleType) {
+    return !vehicleType || getRecordVehicleType(record) === vehicleType;
+  }
+
   function showFinancialTab(tabName = "lancamentos") {
     document.querySelectorAll(".finance-tab").forEach((tab) => tab.classList.toggle("is-active", tab.dataset.financialTab === tabName));
     document.querySelectorAll(".financial-tab-panel").forEach((panel) => panel.classList.toggle("is-active", panel.id === `financial-tab-${tabName}`));
@@ -196,11 +212,16 @@ export function createUi(state, api) {
 
   function getMetrics(range) {
     const period = getDateRange(range);
-    const usages = state.usages.filter((item) => isInsideRange(item.data_inicio, period));
-    const expenses = state.expenses.filter((item) => isInsideRange(item.data_despesa, period));
-    const dueBasedExpenses = state.expenses.filter((item) => item.vencimento);
-    const defaultVehicle = state.vehicles.find((vehicle) => vehicle.id === state.settings?.veiculo_padrao_id) || state.vehicles[0];
-    const allFuelExpenses = getFuelExpenses(state.expenses);
+    const vehicleType = range?.vehicleType ?? "CARRO";
+    const isOwnerOnlyVehicle = vehicleType === "MOTO";
+    const hasMixedVehicles = vehicleType === "";
+    const usages = state.usages.filter((item) => isInsideRange(item.data_inicio, period) && matchesVehicleType(item, vehicleType));
+    const expenses = state.expenses.filter((item) => isInsideRange(item.data_despesa, period) && matchesVehicleType(item, vehicleType));
+    const dueBasedExpenses = state.expenses.filter((item) => item.vencimento && matchesVehicleType(item, vehicleType));
+    const defaultVehicle = state.vehicles.find((vehicle) => vehicle.id === state.settings?.veiculo_padrao_id && matchesVehicleType(vehicle, vehicleType))
+      || state.vehicles.find((vehicle) => matchesVehicleType(vehicle, vehicleType))
+      || state.vehicles[0];
+    const allFuelExpenses = getFuelExpenses(state.expenses.filter((item) => matchesVehicleType(item, vehicleType)));
     const fuelExpenses = getFuelExpenses(expenses);
     const nonFuelExpenses = expenses.filter((item) => !isFuelExpense(item));
     const fineExpenses = nonFuelExpenses.filter((item) => isFineExpense(item));
@@ -218,6 +239,14 @@ export function createUi(state, api) {
       .filter((item) => item.usuario_uso === "EVERTON" && item.status === "FINALIZADO")
       .reduce((acc, item) => acc + Number(item.km_rodado || 0), 0);
     const kmTotal = kmFelipe + kmEverton;
+    const carUsages = usages.filter((item) => getRecordVehicleType(item) === "CARRO");
+    const kmFelipeCar = carUsages
+      .filter((item) => item.usuario_uso === "FELIPE" && item.status === "FINALIZADO")
+      .reduce((acc, item) => acc + Number(item.km_rodado || 0), 0);
+    const kmEvertonCar = carUsages
+      .filter((item) => item.usuario_uso === "EVERTON" && item.status === "FINALIZADO")
+      .reduce((acc, item) => acc + Number(item.km_rodado || 0), 0);
+    const kmTotalCar = kmFelipeCar + kmEvertonCar;
 
     const totalFixed = sharedExpenses
       .filter((item) => item.tipo_despesa === "FIXA")
@@ -237,23 +266,24 @@ export function createUi(state, api) {
     const openVariable = sharedExpenses
       .filter((item) => item.tipo_despesa === "VARIAVEL" && !item.pago && (!item.vencimento || item.vencimento >= todayKey))
       .reduce((acc, item) => acc + Number(item.valor || 0), 0);
+    const isOwnerOnlyRecord = (item) => getRecordVehicleType(item) === "MOTO";
     const ownerFineTotal = fineExpenses
-      .filter((item) => (item.responsavel_pagamento || "FELIPE") === "FELIPE")
+      .filter((item) => isOwnerOnlyVehicle || isOwnerOnlyRecord(item) || (item.responsavel_pagamento || "FELIPE") === "FELIPE")
       .reduce((acc, item) => acc + Number(item.valor || 0), 0);
     const secondaryFineTotal = fineExpenses
-      .filter((item) => item.responsavel_pagamento === "EVERTON")
+      .filter((item) => !isOwnerOnlyVehicle && !isOwnerOnlyRecord(item) && item.responsavel_pagamento === "EVERTON")
       .reduce((acc, item) => acc + Number(item.valor || 0), 0);
     const ownerPaidFineTotal = fineExpenses
-      .filter((item) => item.pago && (item.responsavel_pagamento || "FELIPE") === "FELIPE")
+      .filter((item) => item.pago && (isOwnerOnlyVehicle || isOwnerOnlyRecord(item) || (item.responsavel_pagamento || "FELIPE") === "FELIPE"))
       .reduce((acc, item) => acc + Number(item.valor || 0), 0);
     const ownerOpenFineTotal = fineExpenses
-      .filter((item) => !item.pago && (!item.vencimento || item.vencimento >= todayKey) && (item.responsavel_pagamento || "FELIPE") === "FELIPE")
+      .filter((item) => !item.pago && (!item.vencimento || item.vencimento >= todayKey) && (isOwnerOnlyVehicle || isOwnerOnlyRecord(item) || (item.responsavel_pagamento || "FELIPE") === "FELIPE"))
       .reduce((acc, item) => acc + Number(item.valor || 0), 0);
     const secondaryPaidFineTotal = fineExpenses
-      .filter((item) => item.pago && item.responsavel_pagamento === "EVERTON")
+      .filter((item) => !isOwnerOnlyVehicle && !isOwnerOnlyRecord(item) && item.pago && item.responsavel_pagamento === "EVERTON")
       .reduce((acc, item) => acc + Number(item.valor || 0), 0);
     const secondaryOpenFineTotal = fineExpenses
-      .filter((item) => !item.pago && (!item.vencimento || item.vencimento >= todayKey) && item.responsavel_pagamento === "EVERTON")
+      .filter((item) => !isOwnerOnlyVehicle && !isOwnerOnlyRecord(item) && !item.pago && (!item.vencimento || item.vencimento >= todayKey) && item.responsavel_pagamento === "EVERTON")
       .reduce((acc, item) => acc + Number(item.valor || 0), 0);
     const totalFuelByFelipe = fuelExpenses
       .filter((item) => (item.responsavel_pagamento || "FELIPE") === "FELIPE")
@@ -279,10 +309,10 @@ export function createUi(state, api) {
       .filter((item) => item.tipo_despesa === "VARIAVEL")
       .reduce((acc, item) => acc + Number(item.valor || 0), 0);
     const ownerOverdueFineTotal = overdueFineExpenses
-      .filter((item) => (item.responsavel_pagamento || "FELIPE") === "FELIPE")
+      .filter((item) => isOwnerOnlyVehicle || isOwnerOnlyRecord(item) || (item.responsavel_pagamento || "FELIPE") === "FELIPE")
       .reduce((acc, item) => acc + Number(item.valor || 0), 0);
     const secondaryOverdueFineTotal = overdueFineExpenses
-      .filter((item) => item.responsavel_pagamento === "EVERTON")
+      .filter((item) => !isOwnerOnlyVehicle && !isOwnerOnlyRecord(item) && item.responsavel_pagamento === "EVERTON")
       .reduce((acc, item) => acc + Number(item.valor || 0), 0);
     const totalOverdueExpenses = overdueSharedExpenses.reduce((acc, item) => acc + Number(item.valor || 0), 0);
     const totalOverdueFines = overdueFineExpenses.reduce((acc, item) => acc + Number(item.valor || 0), 0);
@@ -290,43 +320,67 @@ export function createUi(state, api) {
       .filter((item) => !item.pago && item.vencimento && item.vencimento >= todayKey)
       .sort((a, b) => new Date(a.vencimento) - new Date(b.vencimento))[0] || null;
 
-    const felipeSharePercent = kmTotal ? kmFelipe / kmTotal : 0;
-    const evertonSharePercent = kmTotal ? kmEverton / kmTotal : 0;
-    const felipeDue = totalVariable * felipeSharePercent;
-    const evertonDue = totalVariable * evertonSharePercent;
-    const ownerPaidShare = paidFixed + (paidVariable * felipeSharePercent) + ownerPaidFineTotal;
-    const ownerOpenShare = openFixed + (openVariable * felipeSharePercent) + ownerOpenFineTotal;
-    const secondaryPaidShare = (paidVariable * evertonSharePercent) + secondaryPaidFineTotal;
-    const secondaryOpenShare = (openVariable * evertonSharePercent) + secondaryOpenFineTotal;
-    const ownerOverdueShare = overdueFixed + (overdueVariable * felipeSharePercent);
-    const secondaryOverdueShare = overdueVariable * evertonSharePercent;
+    const felipeSharePercent = isOwnerOnlyVehicle ? 1 : hasMixedVehicles ? (kmTotalCar ? kmFelipeCar / kmTotalCar : 0) : kmTotal ? kmFelipe / kmTotal : 0;
+    const evertonSharePercent = isOwnerOnlyVehicle ? 0 : hasMixedVehicles ? (kmTotalCar ? kmEvertonCar / kmTotalCar : 0) : kmTotal ? kmEverton / kmTotal : 0;
+    const ownerVariableAmount = (item) => Number(item.valor || 0) * (isOwnerOnlyRecord(item) ? 1 : felipeSharePercent);
+    const secondaryVariableAmount = (item) => Number(item.valor || 0) * (isOwnerOnlyRecord(item) ? 0 : evertonSharePercent);
+    const ownerPaidVariable = sharedExpenses
+      .filter((item) => item.tipo_despesa === "VARIAVEL" && item.pago)
+      .reduce((acc, item) => acc + ownerVariableAmount(item), 0);
+    const ownerOpenVariable = sharedExpenses
+      .filter((item) => item.tipo_despesa === "VARIAVEL" && !item.pago && (!item.vencimento || item.vencimento >= todayKey))
+      .reduce((acc, item) => acc + ownerVariableAmount(item), 0);
+    const secondaryPaidVariable = sharedExpenses
+      .filter((item) => item.tipo_despesa === "VARIAVEL" && item.pago)
+      .reduce((acc, item) => acc + secondaryVariableAmount(item), 0);
+    const secondaryOpenVariable = sharedExpenses
+      .filter((item) => item.tipo_despesa === "VARIAVEL" && !item.pago && (!item.vencimento || item.vencimento >= todayKey))
+      .reduce((acc, item) => acc + secondaryVariableAmount(item), 0);
+    const ownerOverdueVariable = overdueSharedExpenses
+      .filter((item) => item.tipo_despesa === "VARIAVEL")
+      .reduce((acc, item) => acc + ownerVariableAmount(item), 0);
+    const secondaryOverdueVariable = overdueSharedExpenses
+      .filter((item) => item.tipo_despesa === "VARIAVEL")
+      .reduce((acc, item) => acc + secondaryVariableAmount(item), 0);
+    const felipeDue = sharedExpenses
+      .filter((item) => item.tipo_despesa === "VARIAVEL")
+      .reduce((acc, item) => acc + ownerVariableAmount(item), 0);
+    const evertonDue = sharedExpenses
+      .filter((item) => item.tipo_despesa === "VARIAVEL")
+      .reduce((acc, item) => acc + secondaryVariableAmount(item), 0);
+    const ownerPaidShare = paidFixed + ownerPaidVariable + ownerPaidFineTotal;
+    const ownerOpenShare = openFixed + ownerOpenVariable + ownerOpenFineTotal;
+    const secondaryPaidShare = isOwnerOnlyVehicle ? 0 : secondaryPaidVariable + secondaryPaidFineTotal;
+    const secondaryOpenShare = isOwnerOnlyVehicle ? 0 : secondaryOpenVariable + secondaryOpenFineTotal;
+    const ownerOverdueShare = overdueFixed + ownerOverdueVariable;
+    const secondaryOverdueShare = isOwnerOnlyVehicle ? 0 : secondaryOverdueVariable;
     const ownerPaidItems = [
       ...buildAttributedExpenseDetails(sharedExpenses.filter((item) => item.tipo_despesa === "FIXA" && item.pago), (item) => item.valor),
-      ...buildAttributedExpenseDetails(sharedExpenses.filter((item) => item.tipo_despesa === "VARIAVEL" && item.pago), (item) => Number(item.valor || 0) * felipeSharePercent),
-      ...buildAttributedExpenseDetails(fineExpenses.filter((item) => item.pago && (item.responsavel_pagamento || "FELIPE") === "FELIPE"), (item) => item.valor)
+      ...buildAttributedExpenseDetails(sharedExpenses.filter((item) => item.tipo_despesa === "VARIAVEL" && item.pago), ownerVariableAmount),
+      ...buildAttributedExpenseDetails(fineExpenses.filter((item) => item.pago && (isOwnerOnlyVehicle || isOwnerOnlyRecord(item) || (item.responsavel_pagamento || "FELIPE") === "FELIPE")), (item) => item.valor)
     ];
     const ownerOpenItems = [
       ...buildAttributedExpenseDetails(sharedExpenses.filter((item) => item.tipo_despesa === "FIXA" && !item.pago && (!item.vencimento || item.vencimento >= todayKey)), (item) => item.valor),
-      ...buildAttributedExpenseDetails(sharedExpenses.filter((item) => item.tipo_despesa === "VARIAVEL" && !item.pago && (!item.vencimento || item.vencimento >= todayKey)), (item) => Number(item.valor || 0) * felipeSharePercent),
-      ...buildAttributedExpenseDetails(fineExpenses.filter((item) => !item.pago && (!item.vencimento || item.vencimento >= todayKey) && (item.responsavel_pagamento || "FELIPE") === "FELIPE"), (item) => item.valor)
+      ...buildAttributedExpenseDetails(sharedExpenses.filter((item) => item.tipo_despesa === "VARIAVEL" && !item.pago && (!item.vencimento || item.vencimento >= todayKey)), ownerVariableAmount),
+      ...buildAttributedExpenseDetails(fineExpenses.filter((item) => !item.pago && (!item.vencimento || item.vencimento >= todayKey) && (isOwnerOnlyVehicle || isOwnerOnlyRecord(item) || (item.responsavel_pagamento || "FELIPE") === "FELIPE")), (item) => item.valor)
     ];
     const ownerOverdueItems = [
       ...buildAttributedExpenseDetails(overdueSharedExpenses.filter((item) => item.tipo_despesa === "FIXA"), (item) => item.valor),
-      ...buildAttributedExpenseDetails(overdueSharedExpenses.filter((item) => item.tipo_despesa === "VARIAVEL"), (item) => Number(item.valor || 0) * felipeSharePercent)
+      ...buildAttributedExpenseDetails(overdueSharedExpenses.filter((item) => item.tipo_despesa === "VARIAVEL"), ownerVariableAmount)
     ];
-    const ownerOverdueFineItems = buildAttributedExpenseDetails(overdueFineExpenses.filter((item) => (item.responsavel_pagamento || "FELIPE") === "FELIPE"), (item) => item.valor);
-    const ownerApportionmentItems = buildAttributedExpenseDetails(sharedExpenses.filter((item) => item.tipo_despesa === "VARIAVEL"), (item) => Number(item.valor || 0) * felipeSharePercent);
-    const secondaryPaidItems = [
-      ...buildAttributedExpenseDetails(sharedExpenses.filter((item) => item.tipo_despesa === "VARIAVEL" && item.pago), (item) => Number(item.valor || 0) * evertonSharePercent),
-      ...buildAttributedExpenseDetails(fineExpenses.filter((item) => item.pago && item.responsavel_pagamento === "EVERTON"), (item) => item.valor)
+    const ownerOverdueFineItems = buildAttributedExpenseDetails(overdueFineExpenses.filter((item) => isOwnerOnlyVehicle || isOwnerOnlyRecord(item) || (item.responsavel_pagamento || "FELIPE") === "FELIPE"), (item) => item.valor);
+    const ownerApportionmentItems = buildAttributedExpenseDetails(sharedExpenses.filter((item) => item.tipo_despesa === "VARIAVEL"), ownerVariableAmount);
+    const secondaryPaidItems = isOwnerOnlyVehicle ? [] : [
+      ...buildAttributedExpenseDetails(sharedExpenses.filter((item) => item.tipo_despesa === "VARIAVEL" && item.pago), secondaryVariableAmount),
+      ...buildAttributedExpenseDetails(fineExpenses.filter((item) => !isOwnerOnlyRecord(item) && item.pago && item.responsavel_pagamento === "EVERTON"), (item) => item.valor)
     ];
-    const secondaryOpenItems = [
-      ...buildAttributedExpenseDetails(sharedExpenses.filter((item) => item.tipo_despesa === "VARIAVEL" && !item.pago && (!item.vencimento || item.vencimento >= todayKey)), (item) => Number(item.valor || 0) * evertonSharePercent),
-      ...buildAttributedExpenseDetails(fineExpenses.filter((item) => !item.pago && (!item.vencimento || item.vencimento >= todayKey) && item.responsavel_pagamento === "EVERTON"), (item) => item.valor)
+    const secondaryOpenItems = isOwnerOnlyVehicle ? [] : [
+      ...buildAttributedExpenseDetails(sharedExpenses.filter((item) => item.tipo_despesa === "VARIAVEL" && !item.pago && (!item.vencimento || item.vencimento >= todayKey)), secondaryVariableAmount),
+      ...buildAttributedExpenseDetails(fineExpenses.filter((item) => !isOwnerOnlyRecord(item) && !item.pago && (!item.vencimento || item.vencimento >= todayKey) && item.responsavel_pagamento === "EVERTON"), (item) => item.valor)
     ];
-    const secondaryOverdueItems = buildAttributedExpenseDetails(overdueSharedExpenses.filter((item) => item.tipo_despesa === "VARIAVEL"), (item) => Number(item.valor || 0) * evertonSharePercent);
-    const secondaryOverdueFineItems = buildAttributedExpenseDetails(overdueFineExpenses.filter((item) => item.responsavel_pagamento === "EVERTON"), (item) => item.valor);
-    const secondaryApportionmentItems = buildAttributedExpenseDetails(sharedExpenses.filter((item) => item.tipo_despesa === "VARIAVEL"), (item) => Number(item.valor || 0) * evertonSharePercent);
+    const secondaryOverdueItems = isOwnerOnlyVehicle ? [] : buildAttributedExpenseDetails(overdueSharedExpenses.filter((item) => item.tipo_despesa === "VARIAVEL"), secondaryVariableAmount);
+    const secondaryOverdueFineItems = isOwnerOnlyVehicle ? [] : buildAttributedExpenseDetails(overdueFineExpenses.filter((item) => !isOwnerOnlyRecord(item) && item.responsavel_pagamento === "EVERTON"), (item) => item.valor);
+    const secondaryApportionmentItems = isOwnerOnlyVehicle ? [] : buildAttributedExpenseDetails(sharedExpenses.filter((item) => item.tipo_despesa === "VARIAVEL"), secondaryVariableAmount);
     const costPerKm = kmTotal ? totalExpenses / kmTotal : 0;
     const estimatedFelipeFuelLiters = defaultVehicle?.consumo_medio_km_l ? kmFelipe / Number(defaultVehicle.consumo_medio_km_l) : 0;
     const estimatedEvertonFuelLiters = defaultVehicle?.consumo_medio_km_l ? kmEverton / Number(defaultVehicle.consumo_medio_km_l) : 0;
@@ -348,6 +402,9 @@ export function createUi(state, api) {
 
     return {
       costPerKm,
+      vehicleType,
+      isOwnerOnlyVehicle,
+      hasMixedVehicles,
       evertonDue,
       evertonSharePercent,
       expenses,
@@ -427,9 +484,9 @@ export function createUi(state, api) {
       buildCard("Despesas pagas", formatCurrency(metrics.totalPaidExpenses), "Despesas quitadas no período"),
       buildCard("Despesas em aberto", formatCurrency(metrics.totalOpenExpenses), "Despesas pendentes no período"),
       buildCard("Despesas fixas", formatCurrency(metrics.totalFixed), `Responsabilidade do ${ownerName}`),
-      buildCard("Despesas vari\u00e1veis", formatCurrency(metrics.totalVariable), "Rateadas por km"),
+      buildCard("Despesas vari\u00e1veis", formatCurrency(metrics.totalVariable), metrics.isOwnerOnlyVehicle ? `Responsabilidade do ${ownerName}` : metrics.hasMixedVehicles ? "Carro rateado; moto Felipe" : "Rateadas por km"),
       buildCard("Custo por km", formatCurrency(metrics.costPerKm), "Total de despesas / km"),
-      buildCard("Rateio", `${formatCurrency(metrics.felipeDue)} / ${formatCurrency(metrics.evertonDue)}`, `${ownerName} / ${secondaryDriverName}`),
+      buildCard(metrics.isOwnerOnlyVehicle ? "Total Felipe" : "Rateio", metrics.isOwnerOnlyVehicle ? formatCurrency(metrics.felipeDue) : `${formatCurrency(metrics.felipeDue)} / ${formatCurrency(metrics.evertonDue)}`, metrics.isOwnerOnlyVehicle ? "Moto sem rateio" : metrics.hasMixedVehicles ? "Carro rateado; moto Felipe" : `${ownerName} / ${secondaryDriverName}`),
       buildCard(`Combust\u00edvel ${ownerName}`, formatCurrency(metrics.felipeFuelPaid), buildFuelBalanceDetail(metrics)),
       buildCard("\u00daltimo abastecimento", metrics.latestFuelExpense?.valor_litro ? formatCurrency(metrics.latestFuelExpense.valor_litro) : "-", metrics.latestFuelExpense?.tipo_combustivel || "Sem abastecimento")
     ].join("");
@@ -437,7 +494,8 @@ export function createUi(state, api) {
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const monthMetrics = getMetrics({
       startDate: monthStart.toISOString().slice(0, 10),
-      endDate: now.toISOString().slice(0, 10)
+      endDate: now.toISOString().slice(0, 10),
+      vehicleType: state.dashboardRange?.vehicleType ?? "CARRO"
     });
     const ownerPaidKey = "owner-paid";
     const ownerOpenKey = "owner-open";
@@ -463,7 +521,7 @@ export function createUi(state, api) {
         ${buildSummaryDrilldownRow("A pagar no mês", formatCurrency(monthMetrics.ownerOpenShare), ownerOpenKey)}
         ${buildSummaryDrilldownRow("Despesas vencidas", formatCurrency(monthMetrics.ownerOverdueShare), ownerOverdueKey)}
         ${buildSummaryDrilldownRow("Multas vencidas", formatCurrency(monthMetrics.ownerOverdueFineTotal), ownerOverdueFineKey)}
-        ${buildSummaryDrilldownRow("Rateio do mês", formatCurrency(monthMetrics.felipeDue), ownerApportionmentKey)}
+        ${buildSummaryDrilldownRow(monthMetrics.isOwnerOnlyVehicle ? "Variáveis do mês" : "Rateio do mês", formatCurrency(monthMetrics.felipeDue), ownerApportionmentKey)}
         <div class="list-item__bottom"><span>Abastecido pelo ${ownerName}</span><span>${formatCurrency(monthMetrics.felipeFuelPaid)}</span></div>
         <div class="list-item__bottom"><span>Consumo médio</span><span>${formatNumber(monthMetrics.estimatedFelipeFuelLiters)} L | ${formatCurrency(monthMetrics.estimatedFelipeFuelLiters * monthMetrics.averageFuelPrice)}</span></div>
       </div>
@@ -473,7 +531,7 @@ export function createUi(state, api) {
         ${buildSummaryDrilldownRow("A pagar no mês", formatCurrency(monthMetrics.secondaryOpenShare), secondaryOpenKey)}
         ${buildSummaryDrilldownRow("Despesas vencidas", formatCurrency(monthMetrics.secondaryOverdueShare), secondaryOverdueKey)}
         ${buildSummaryDrilldownRow("Multas vencidas", formatCurrency(monthMetrics.secondaryOverdueFineTotal), secondaryOverdueFineKey)}
-        ${buildSummaryDrilldownRow("Rateio do mês", formatCurrency(monthMetrics.evertonDue), secondaryApportionmentKey)}
+        ${buildSummaryDrilldownRow(monthMetrics.isOwnerOnlyVehicle ? "Sem rateio" : "Rateio do mês", formatCurrency(monthMetrics.evertonDue), secondaryApportionmentKey)}
         <div class="list-item__bottom"><span>Consumo médio</span><span>${formatNumber(monthMetrics.estimatedEvertonFuelLiters)} L | ${formatCurrency(monthMetrics.estimatedEvertonFuelValue)}</span></div>
       </div>
     `;
@@ -530,6 +588,7 @@ export function createUi(state, api) {
               <strong>${vehicle.nome}</strong>
               <span class="pill ${vehicle.ativo ? "pill--success" : "pill--danger"}">${vehicle.ativo ? "Ativo" : "Inativo"}</span>
             </div>
+            <div class="list-item__bottom"><span>Tipo</span><span>${getVehicleTypeLabel(vehicle.tipo_veiculo)}</span></div>
             <div class="list-item__bottom"><span>Placa</span><span>${vehicle.placa}</span></div>
             <div class="list-item__bottom"><span>Renavam</span><span>${vehicle.renavam || "-"}</span></div>
             <div class="list-item__bottom"><span>KM atual</span><span>${formatNumber(vehicle.km_atual)}</span></div>
@@ -723,20 +782,19 @@ export function createUi(state, api) {
     const metrics = getMetrics(state.reportRange);
     const ownerName = getOwnerName();
     const secondaryDriverName = getSecondaryDriverName();
-    const totalKm = metrics.kmTotal || 1;
-    const felipePercent = (metrics.kmFelipe / totalKm) * 100;
-    const evertonPercent = (metrics.kmEverton / totalKm) * 100;
+    const felipePercent = Number(metrics.felipeSharePercent || 0) * 100;
+    const evertonPercent = Number(metrics.evertonSharePercent || 0) * 100;
 
     elements.reportCards.innerHTML = [
       buildCard(`KM ${ownerName}`, formatNumber(metrics.kmFelipe), "Uso registrado do propriet\u00e1rio"),
       buildCard(`KM ${secondaryDriverName}`, formatNumber(metrics.kmEverton), "Uso inferido ou lan\u00e7ado"),
       buildCard("Fixas", formatCurrency(metrics.totalFixed), `Assumidas pelo ${ownerName}`),
-      buildCard("Vari\u00e1veis", formatCurrency(metrics.totalVariable), "Base do rateio")
+      buildCard("Vari\u00e1veis", formatCurrency(metrics.totalVariable), metrics.isOwnerOnlyVehicle ? `Responsabilidade do ${ownerName}` : metrics.hasMixedVehicles ? "Carro rateado; moto Felipe" : "Base do rateio")
     ].join("");
 
     elements.apportionmentSummary.innerHTML = `
       <div class="list-item">
-        <div class="list-item__top"><strong>Rateio do per\u00edodo</strong><strong>${formatCurrency(metrics.totalVariable)}</strong></div>
+        <div class="list-item__top"><strong>${metrics.isOwnerOnlyVehicle ? "Despesas do per\u00edodo" : metrics.hasMixedVehicles ? "Rateio + moto" : "Rateio do per\u00edodo"}</strong><strong>${formatCurrency(metrics.totalVariable)}</strong></div>
         <div class="list-item__bottom"><span>Percentual ${ownerName}</span><span>${felipePercent.toFixed(2)}%</span></div>
         <div class="list-item__bottom"><span>Percentual ${secondaryDriverName}</span><span>${evertonPercent.toFixed(2)}%</span></div>
         <div class="list-item__bottom"><span>Total ${ownerName}</span><span>${formatCurrency(metrics.felipeDue)}</span></div>
@@ -763,6 +821,7 @@ export function createUi(state, api) {
       ? metrics.usages.map((usage) => `
           <div class="list-item">
             <div class="list-item__top"><strong>${getUserDisplayName(usage.usuario_uso)}</strong><strong>${formatNumber(usage.km_rodado)} km</strong></div>
+            <div class="list-item__bottom"><span>Ve\u00edculo</span><span>${usage.veiculos?.nome || "-"}</span></div>
             <div class="list-item__bottom"><span>${formatDateTime(usage.data_inicio)}</span><span>${formatDateTime(usage.data_fim)}</span></div>
           </div>
         `).join("")
@@ -772,13 +831,14 @@ export function createUi(state, api) {
       ? metrics.expenses.map((expense) => `
           <div class="list-item">
             <div class="list-item__top"><strong>${expense.descricao}</strong><strong>${formatCurrency(expense.valor)}</strong></div>
+            <div class="list-item__bottom"><span>Ve\u00edculo</span><span>${expense.veiculos?.nome || "-"}</span></div>
             <div class="list-item__bottom"><span>${expense.tipo_despesa}</span><span>${formatDate(expense.data_despesa)}</span></div>
           </div>
         `).join("")
       : buildEmptyState("Sem despesas para o per\u00edodo.");
 
     const fineRange = getDateRange(state.reportRange);
-    const reportFines = state.fines.filter((fine) => isInsideRange(fine.data_multa, fineRange));
+    const reportFines = state.fines.filter((fine) => isInsideRange(fine.data_multa, fineRange) && matchesVehicleType(fine, state.reportRange?.vehicleType ?? "CARRO"));
     elements.fineReportList.innerHTML = reportFines.length
       ? reportFines.map((fine) => `
           <div class="list-item">
@@ -963,6 +1023,7 @@ export function createUi(state, api) {
         return {
           id: document.getElementById("vehicleId").value || null,
           nome: document.getElementById("vehicleName").value.trim(),
+          tipo_veiculo: document.getElementById("vehicleType").value,
           placa: document.getElementById("vehiclePlate").value.trim().toUpperCase(),
           renavam: document.getElementById("vehicleRenavam").value.trim() || null,
           km_atual: Number(document.getElementById("vehicleKmAtual").value),
@@ -1127,6 +1188,7 @@ export function createUi(state, api) {
         document.querySelector('[data-cadastro-tab="veiculos"]').click();
         document.getElementById("vehicleId").value = record.id;
         document.getElementById("vehicleName").value = record.nome;
+        document.getElementById("vehicleType").value = record.tipo_veiculo || "CARRO";
         document.getElementById("vehiclePlate").value = record.placa;
         document.getElementById("vehicleRenavam").value = record.renavam || "";
         document.getElementById("vehicleKmAtual").value = record.km_atual;
@@ -1293,9 +1355,9 @@ export function createUi(state, api) {
     });
 
     const submissions = [
-      ["dashboardFilterForm", handlers.onRefreshDashboard, () => ({ startDate: document.getElementById("dashboardStartDate").value, endDate: document.getElementById("dashboardEndDate").value })],
+      ["dashboardFilterForm", handlers.onRefreshDashboard, () => ({ startDate: document.getElementById("dashboardStartDate").value, endDate: document.getElementById("dashboardEndDate").value, vehicleType: document.getElementById("dashboardVehicleType").value })],
       ["financialFilterForm", handlers.onRefreshFinancial, () => ({ startDate: document.getElementById("financialStartDate").value, endDate: document.getElementById("financialEndDate").value })],
-      ["reportFilterForm", handlers.onRefreshReports, () => ({ startDate: document.getElementById("reportStartDate").value, endDate: document.getElementById("reportEndDate").value })],
+      ["reportFilterForm", handlers.onRefreshReports, () => ({ startDate: document.getElementById("reportStartDate").value, endDate: document.getElementById("reportEndDate").value, vehicleType: document.getElementById("reportVehicleType").value })],
       ["vehicleForm", handlers.onVehicleSubmit, () => getFormPayload("vehicleForm")],
       ["categoryForm", handlers.onCategorySubmit, () => getFormPayload("categoryForm")],
       ["expenseModelForm", handlers.onExpenseModelSubmit, () => getFormPayload("expenseModelForm")],

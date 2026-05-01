@@ -13,6 +13,7 @@ $$;
 create table if not exists public.veiculos (
   id uuid primary key default gen_random_uuid(),
   nome text not null,
+  tipo_veiculo text not null default 'CARRO' check (tipo_veiculo in ('CARRO', 'MOTO')),
   placa text not null unique,
   renavam text,
   km_atual numeric(12,2) not null default 0 check (km_atual >= 0),
@@ -30,6 +31,9 @@ create table if not exists public.veiculos (
 );
 
 alter table public.veiculos add column if not exists renavam text;
+alter table public.veiculos add column if not exists tipo_veiculo text not null default 'CARRO';
+alter table public.veiculos drop constraint if exists veiculos_tipo_veiculo_check;
+alter table public.veiculos add constraint veiculos_tipo_veiculo_check check (tipo_veiculo in ('CARRO', 'MOTO'));
 alter table public.veiculos add column if not exists data_ultima_troca_oleo date;
 alter table public.veiculos add column if not exists km_troca_correia_dentada numeric(12,2) not null default 0;
 alter table public.veiculos add column if not exists km_ultima_troca_correia_dentada numeric(12,2) not null default 0;
@@ -243,10 +247,16 @@ as $$
 declare
   v_last_felipe public.usos%rowtype;
   v_new_use_id uuid;
+  v_tipo_veiculo text;
 begin
   if p_km_inicial is null or p_km_inicial < 0 then
     raise exception 'Informe um KM inicial vÃ¡lido.';
   end if;
+
+  select tipo_veiculo
+    into v_tipo_veiculo
+  from public.veiculos
+  where id = p_veiculo_id;
 
   if exists (
     select 1
@@ -258,43 +268,45 @@ begin
     raise exception 'JÃ¡ existe um uso aberto do Felipe para este veÃ­culo.';
   end if;
 
-  select *
-    into v_last_felipe
-  from public.usos
-  where veiculo_id = p_veiculo_id
-    and usuario_uso = 'FELIPE'
-    and status = 'FINALIZADO'
-  order by data_fim desc
-  limit 1;
+  if coalesce(v_tipo_veiculo, 'CARRO') = 'CARRO' then
+    select *
+      into v_last_felipe
+    from public.usos
+    where veiculo_id = p_veiculo_id
+      and usuario_uso = 'FELIPE'
+      and status = 'FINALIZADO'
+    order by data_fim desc
+    limit 1;
 
-  if found then
-    if p_km_inicial < v_last_felipe.km_final then
-      raise exception 'O KM inicial nÃ£o pode ser menor que o Ãºltimo KM final do Felipe.';
-    end if;
+    if found then
+      if p_km_inicial < v_last_felipe.km_final then
+        raise exception 'O KM inicial nÃ£o pode ser menor que o Ãºltimo KM final do Felipe.';
+      end if;
 
-    if p_km_inicial > v_last_felipe.km_final then
-      insert into public.usos (
-        veiculo_id,
-        usuario_uso,
-        km_inicial,
-        km_final,
-        data_inicio,
-        data_fim,
-        status,
-        inferido,
-        observacao
-      )
-      values (
-        p_veiculo_id,
-        'EVERTON',
-        v_last_felipe.km_final,
-        p_km_inicial,
-        coalesce(v_last_felipe.data_fim, timezone('utc', now())),
-        timezone('utc', now()),
-        'FINALIZADO',
-        true,
-        'Uso inferido automaticamente pela diferenÃ§a entre o Ãºltimo KM final do Felipe e o novo KM inicial.'
-      );
+      if p_km_inicial > v_last_felipe.km_final then
+        insert into public.usos (
+          veiculo_id,
+          usuario_uso,
+          km_inicial,
+          km_final,
+          data_inicio,
+          data_fim,
+          status,
+          inferido,
+          observacao
+        )
+        values (
+          p_veiculo_id,
+          'EVERTON',
+          v_last_felipe.km_final,
+          p_km_inicial,
+          coalesce(v_last_felipe.data_fim, timezone('utc', now())),
+          timezone('utc', now()),
+          'FINALIZADO',
+          true,
+          'Uso inferido automaticamente pela diferenÃ§a entre o Ãºltimo KM final do Felipe e o novo KM inicial.'
+        );
+      end if;
     end if;
   end if;
 
